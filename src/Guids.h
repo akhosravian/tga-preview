@@ -1,0 +1,8 @@
+#pragma once
+
+#include <guiddef.h>
+
+// {50A9A50C-CB74-4FA0-A346-0EEB73DAD9E4}
+DEFINE_GUID(CLSID_TgaThumbnailProvider,
+    0x50a9a50c, 0xcb74, 0x4fa0,
+    0xa3, 0x46, 0x0e, 0xeb, 0x73, 0xda, 0xd9, 0xe4);
