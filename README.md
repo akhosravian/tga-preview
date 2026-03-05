@@ -10,13 +10,26 @@ A lightweight shell extension that adds thumbnail preview support for TGA (Targa
 - Bottom-left and top-left origin
 - Alpha channel (32-bit and 16-bit)
 
-## Requirements
+## Installing (end users)
+
+No runtime dependencies — the DLL is fully self-contained.
+
+1. Download and extract the release zip.
+2. Right-click `install.bat` > **Run as administrator**.
+
+This copies `tga_thumbnail.dll` to `%ProgramFiles%\TgaPreview\` and registers it. You can delete the zip after installing.
+
+To uninstall, right-click `uninstall.bat` > **Run as administrator**.
+
+## Building from source
+
+### Requirements
 
 - Windows 10/11 (64-bit)
 - Visual Studio 2019 or later (with C++ desktop workload)
 - CMake 3.20+
 
-## Building
+### Build
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -25,23 +38,14 @@ cmake --build build --config Release
 
 The DLL is output to `build\Release\tga_thumbnail.dll`.
 
-## Installing
+### Dev install / uninstall
 
-Run PowerShell **as Administrator**:
+These register the DLL directly from the build output directory — useful during development so you don't have to copy it each time.
 
-```powershell
-.\scripts\install.ps1
-```
+Right-click and **Run as administrator**:
 
-Then open any folder containing `.tga` files and switch to Medium or Large icon view — thumbnails should appear.
-
-## Uninstalling
-
-Run PowerShell **as Administrator**:
-
-```powershell
-.\scripts\uninstall.ps1
-```
+- `scripts\dev-install.bat` — register from `build\Release\`
+- `scripts\dev-uninstall.bat` — unregister
 
 ## Troubleshooting
 
@@ -57,5 +61,5 @@ Run PowerShell **as Administrator**:
 
 **DLL fails to register:**
 
-- Make sure you're running PowerShell as Administrator.
+- Make sure you're running as Administrator (right-click > Run as administrator).
 - Make sure you built the x64 Release configuration — 64-bit Explorer cannot load 32-bit DLLs.

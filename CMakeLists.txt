@@ -12,6 +12,8 @@ add_library(tga_thumbnail SHARED
     src/tga_thumb.def
 )
 
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 target_compile_definitions(tga_thumbnail PRIVATE
     WIN32_LEAN_AND_MEAN
     NOMINMAX
