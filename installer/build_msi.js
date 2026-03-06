@@ -269,9 +269,28 @@ sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Compon
 sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) " +
     "VALUES ('RegThread', " + HKCR + ", 'CLSID\\" + CLSID + "\\InProcServer32', 'ThreadingModel', 'Apartment', 'TgaDll')");
 
-// .tga shell extension handler
+// Create our ProgId with a thumbnail handler
+sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) " +
+    "VALUES ('RegProgId', " + HKCR + ", 'TgaPreview.tga', '', 'TGA Image', 'TgaDll')");
+
+sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) " +
+    "VALUES ('RegProgIdThumb', " + HKCR + ", 'TgaPreview.tga\\ShellEx\\" + THUMB_HANDLER + "', '', '" + CLSID + "', 'TgaDll')");
+
+// Set PerceivedType=image on .tga
+sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) " +
+    "VALUES ('RegPerceived', " + HKCR + ", '.tga', 'PerceivedType', 'image', 'TgaDll')");
+
+// Add our ProgId to .tga\OpenWithProgids
+sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) " +
+    "VALUES ('RegOpenWith', " + HKCR + ", '.tga\\OpenWithProgids', 'TgaPreview.tga', '', 'TgaDll')");
+
+// .tga shell extension handler (direct on extension)
 sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) " +
     "VALUES ('RegShellEx', " + HKCR + ", '.tga\\ShellEx\\" + THUMB_HANDLER + "', '', '" + CLSID + "', 'TgaDll')");
+
+// SystemFileAssociations
+sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Component_`) " +
+    "VALUES ('RegSysAssoc', " + HKCR + ", 'SystemFileAssociations\\.tga\\ShellEx\\" + THUMB_HANDLER + "', '', '" + CLSID + "', 'TgaDll')");
 
 // ---------------------------------------------------------------------------
 // Populate Feature / FeatureComponents

@@ -116,12 +116,50 @@ STDAPI DllRegisterServer() {
                                L"ThreadingModel", L"Apartment");
     if (FAILED(hr)) return hr;
 
-    // Register .tga shell extension handler
+    // Create a ProgId for TGA files with our thumbnail handler
+    hr = SetRegistryKeyValue(HKEY_CLASSES_ROOT, L"TgaPreview.tga", L"TGA Image");
+    if (FAILED(hr)) return hr;
+
+    wchar_t progIdShellEx[160];
+    StringCchPrintfW(progIdShellEx, ARRAYSIZE(progIdShellEx),
+                     L"TgaPreview.tga\\ShellEx\\%s", kThumbnailHandlerGuid);
+    hr = SetRegistryKeyValue(HKEY_CLASSES_ROOT, progIdShellEx, kClsidStr);
+    if (FAILED(hr)) return hr;
+
+    // Set .tga to use our ProgId and mark it as an image type
+    hr = SetRegistryKeyValue(HKEY_CLASSES_ROOT, L".tga", nullptr);
+    if (FAILED(hr)) return hr;
+    hr = SetRegistryNamedValue(HKEY_CLASSES_ROOT, L".tga",
+                               L"PerceivedType", L"image");
+    if (FAILED(hr)) return hr;
+
+    // Add our ProgId to OpenWithProgids so it's in the resolution chain
+    hr = SetRegistryKeyValue(HKEY_CLASSES_ROOT,
+                             L".tga\\OpenWithProgids", nullptr);
+    if (FAILED(hr)) return hr;
+    {
+        HKEY hKey = nullptr;
+        LONG result = RegOpenKeyExW(HKEY_CLASSES_ROOT,
+                                    L".tga\\OpenWithProgids", 0,
+                                    KEY_SET_VALUE, &hKey);
+        if (result == ERROR_SUCCESS) {
+            RegSetValueExW(hKey, L"TgaPreview.tga", 0, REG_NONE, nullptr, 0);
+            RegCloseKey(hKey);
+        }
+    }
+
+    // Register .tga shell extension handler (direct on extension)
     wchar_t shellExKey[160];
     StringCchPrintfW(shellExKey, ARRAYSIZE(shellExKey),
                      L".tga\\ShellEx\\%s", kThumbnailHandlerGuid);
-
     hr = SetRegistryKeyValue(HKEY_CLASSES_ROOT, shellExKey, kClsidStr);
+    if (FAILED(hr)) return hr;
+
+    // Also register under SystemFileAssociations
+    wchar_t sysAssocKey[200];
+    StringCchPrintfW(sysAssocKey, ARRAYSIZE(sysAssocKey),
+                     L"SystemFileAssociations\\.tga\\ShellEx\\%s", kThumbnailHandlerGuid);
+    hr = SetRegistryKeyValue(HKEY_CLASSES_ROOT, sysAssocKey, kClsidStr);
     if (FAILED(hr)) return hr;
 
     // Notify Shell of the change
@@ -137,11 +175,30 @@ STDAPI DllUnregisterServer() {
                      L"CLSID\\%s", kClsidStr);
     DeleteRegistryTree(HKEY_CLASSES_ROOT, clsidKey);
 
+    // Remove our ProgId
+    DeleteRegistryTree(HKEY_CLASSES_ROOT, L"TgaPreview.tga");
+
+    // Remove our entry from .tga\OpenWithProgids
+    {
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(HKEY_CLASSES_ROOT, L".tga\\OpenWithProgids", 0,
+                          KEY_SET_VALUE, &hKey) == ERROR_SUCCESS) {
+            RegDeleteValueW(hKey, L"TgaPreview.tga");
+            RegCloseKey(hKey);
+        }
+    }
+
     // Remove .tga shell extension handler
     wchar_t shellExKey[160];
     StringCchPrintfW(shellExKey, ARRAYSIZE(shellExKey),
                      L".tga\\ShellEx\\%s", kThumbnailHandlerGuid);
     DeleteRegistryTree(HKEY_CLASSES_ROOT, shellExKey);
+
+    // Remove SystemFileAssociations entry
+    wchar_t sysAssocKey[200];
+    StringCchPrintfW(sysAssocKey, ARRAYSIZE(sysAssocKey),
+                     L"SystemFileAssociations\\.tga\\ShellEx\\%s", kThumbnailHandlerGuid);
+    DeleteRegistryTree(HKEY_CLASSES_ROOT, sysAssocKey);
 
     // Notify Shell of the change
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
