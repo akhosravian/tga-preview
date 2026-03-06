@@ -10,16 +10,22 @@ A lightweight shell extension that adds thumbnail preview support for TGA (Targa
 - Bottom-left and top-left origin
 - Alpha channel (32-bit and 16-bit)
 
-## Installing (end users)
+## Installing
 
-No runtime dependencies — the DLL is fully self-contained.
+Double-click `TgaPreview.msi` and follow the prompts. The installer copies the DLL to `%ProgramFiles%\TgaPreview\` and registers the thumbnail handler.
 
-1. Download and extract the release zip.
-2. Right-click `install.bat` > **Run as administrator**.
+To uninstall, use **Add or Remove Programs** in Windows Settings, or run:
 
-This copies `tga_thumbnail.dll` to `%ProgramFiles%\TgaPreview\` and registers it. You can delete the zip after installing.
+```
+msiexec /x TgaPreview.msi
+```
 
-To uninstall, right-click `uninstall.bat` > **Run as administrator**.
+For silent install/uninstall (no UI):
+
+```
+msiexec /i TgaPreview.msi /quiet
+msiexec /x TgaPreview.msi /quiet
+```
 
 ## Building from source
 
@@ -29,20 +35,24 @@ To uninstall, right-click `uninstall.bat` > **Run as administrator**.
 - Visual Studio 2019 or later (with C++ desktop workload)
 - CMake 3.20+
 
-### Build
+### Build the DLL
 
-```powershell
+```
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-The DLL is output to `build\Release\tga_thumbnail.dll`.
+### Build the MSI
+
+```
+cscript //nologo installer\build_msi.js build\Release\tga_thumbnail.dll
+```
+
+This produces `TgaPreview.msi` in the project root. No external tools needed — uses only the Windows Installer SDK COM automation built into Windows.
 
 ### Dev install / uninstall
 
-These register the DLL directly from the build output directory — useful during development so you don't have to copy it each time.
-
-Right-click and **Run as administrator**:
+For development, you can register the DLL directly from the build output directory instead of going through the MSI. Right-click and **Run as administrator**:
 
 - `scripts\dev-install.bat` — register from `build\Release\`
 - `scripts\dev-uninstall.bat` — unregister
@@ -59,7 +69,7 @@ Right-click and **Run as administrator**:
    ```
    Its default value should be `{50A9A50C-CB74-4FA0-A346-0EEB73DAD9E4}`.
 
-**DLL fails to register:**
+**MSI install fails:**
 
-- Make sure you're running as Administrator (right-click > Run as administrator).
-- Make sure you built the x64 Release configuration — 64-bit Explorer cannot load 32-bit DLLs.
+- Make sure you're on 64-bit Windows — this extension does not support 32-bit.
+- Try running from an elevated command prompt: `msiexec /i TgaPreview.msi /log install.log` and check the log.
