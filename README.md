@@ -42,6 +42,22 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
+To code-sign the DLL (required on machines with endpoint protection like CrowdStrike):
+
+```
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DSIGN_THUMBPRINT=<your-cert-thumbprint>
+cmake --build build --config Release
+```
+
+The DLL is automatically signed as a post-build step using `signtool.exe` from the Windows SDK.
+
+To create a self-signed certificate for testing (run once):
+
+```powershell
+$cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=TGA Preview Dev" -CertStoreLocation Cert:\CurrentUser\My
+$cert.Thumbprint
+```
+
 ### Build the MSI
 
 ```
