@@ -176,6 +176,26 @@ bool DecodeTga(const uint8_t* data, size_t dataSize, DecodedImage& out) {
     out.width = h.width;
     out.height = h.height;
 
+    // Fix for 16-bit TGA files where bit 15 is unused but the image descriptor
+    // declares attribute bits.  Many exporters write attribute-bits=1 yet leave
+    // bit 15 clear on every pixel, which causes the whole image to decode as
+    // fully transparent.  If every decoded pixel has alpha==0 the attribute bit
+    // is clearly unused, so force the image opaque.
+    if (out.hasAlpha) {
+        bool allTransparent = true;
+        for (uint32_t i = 0; i < pixelCount; ++i) {
+            if (out.pixels[i] & 0xFF000000) {
+                allTransparent = false;
+                break;
+            }
+        }
+        if (allTransparent) {
+            for (uint32_t i = 0; i < pixelCount; ++i)
+                out.pixels[i] |= 0xFF000000;
+            out.hasAlpha = false;
+        }
+    }
+
     // Handle vertical flip: TGA origin is in image descriptor bits 4-5.
     // Bit 5 = 0 means bottom-left origin (most common) → need to flip.
     bool originTop = (h.imageDescriptor & 0x20) != 0;
