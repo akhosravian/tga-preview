@@ -42,7 +42,7 @@ var CLSID         = "{50A9A50C-CB74-4FA0-A346-0EEB73DAD9E4}";
 var THUMB_HANDLER = "{E357FCCD-A995-4576-B01F-234630154E96}";
 
 var PRODUCT_NAME    = "TGA Thumbnail Preview";
-var PRODUCT_VERSION = "1.0.0";
+var PRODUCT_VERSION = "1.0.1";
 var MANUFACTURER    = "tga-preview";
 
 // ---------------------------------------------------------------------------
@@ -219,6 +219,23 @@ sql("CREATE TABLE `InstallUISequence` (" +
     "`Sequence` SHORT " +
     "PRIMARY KEY `Action`)");
 
+sql("CREATE TABLE `CustomAction` (" +
+    "`Action` CHAR(72) NOT NULL, " +
+    "`Type` SHORT NOT NULL, " +
+    "`Source` CHAR(72), " +
+    "`Target` CHAR(255) " +
+    "PRIMARY KEY `Action`)");
+
+sql("CREATE TABLE `Upgrade` (" +
+    "`UpgradeCode` CHAR(38) NOT NULL, " +
+    "`VersionMin` CHAR(20), " +
+    "`VersionMax` CHAR(20), " +
+    "`Language` CHAR(255), " +
+    "`Attributes` LONG NOT NULL, " +
+    "`Remove` CHAR(255), " +
+    "`ActionProperty` CHAR(72) NOT NULL " +
+    "PRIMARY KEY `UpgradeCode`, `VersionMin`, `VersionMax`, `Language`, `Attributes`)");
+
 // ---------------------------------------------------------------------------
 // Populate Property table
 // ---------------------------------------------------------------------------
@@ -230,6 +247,17 @@ sql("INSERT INTO `Property` (`Property`, `Value`) VALUES ('ProductVersion', '" +
 sql("INSERT INTO `Property` (`Property`, `Value`) VALUES ('Manufacturer', '" + MANUFACTURER + "')");
 sql("INSERT INTO `Property` (`Property`, `Value`) VALUES ('ProductLanguage', '1033')");
 sql("INSERT INTO `Property` (`Property`, `Value`) VALUES ('ALLUSERS', '1')");
+sql("INSERT INTO `Property` (`Property`, `Value`) VALUES ('SecureCustomProperties', 'PREVIOUSVERSIONS')");
+
+// ---------------------------------------------------------------------------
+// Populate Upgrade table (major upgrade — removes any prior version)
+// ---------------------------------------------------------------------------
+
+// Detect any previously installed version with our UpgradeCode.
+// Attributes 256 = msidbUpgradeAttributesVersionMinInclusive.
+// VersionMax is empty so there is no upper bound — any old version is matched.
+sql("INSERT INTO `Upgrade` (`UpgradeCode`, `VersionMin`, `VersionMax`, `Language`, `Attributes`, `Remove`, `ActionProperty`) " +
+    "VALUES ('" + UPGRADE_CODE + "', '0.0.0', '', '', 256, '', 'PREVIOUSVERSIONS')");
 
 // ---------------------------------------------------------------------------
 // Populate Directory table
@@ -238,6 +266,7 @@ sql("INSERT INTO `Property` (`Property`, `Value`) VALUES ('ALLUSERS', '1')");
 sql("INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES ('TARGETDIR', '', 'SourceDir')");
 sql("INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES ('ProgramFiles64Folder', 'TARGETDIR', '.')");
 sql("INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES ('INSTALLFOLDER', 'ProgramFiles64Folder', 'TgaPreview')");
+sql("INSERT INTO `Directory` (`Directory`, `Directory_Parent`, `DefaultDir`) VALUES ('SystemFolder', 'TARGETDIR', '.')");
 
 // ---------------------------------------------------------------------------
 // Populate Component table (64-bit component, key path = DLL file)
@@ -293,6 +322,19 @@ sql("INSERT INTO `Registry` (`Registry`, `Root`, `Key`, `Name`, `Value`, `Compon
     "VALUES ('RegSysAssoc', " + HKCR + ", 'SystemFileAssociations\\.tga\\ShellEx\\" + THUMB_HANDLER + "', '', '" + CLSID + "', 'TgaDll')");
 
 // ---------------------------------------------------------------------------
+// Populate CustomAction table (thumbnail cache clear + reboot prompt)
+// ---------------------------------------------------------------------------
+
+// Delete thumbnail cache so Explorer regenerates previews with the new handler.
+sql("INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) " +
+    "VALUES ('ClearThumbCache', 34, 'SystemFolder', " +
+    "'cmd.exe /c del /f /q \"%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer\\thumbcache_*.db\" 2>nul & exit /b 0')");
+
+// Schedule a reboot prompt — MSI will ask the user to restart after install.
+sql("INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) " +
+    "VALUES ('SetReboot', 51, 'REBOOT', 'Force')");
+
+// ---------------------------------------------------------------------------
 // Populate Feature / FeatureComponents
 // ---------------------------------------------------------------------------
 
@@ -320,22 +362,27 @@ sql("INSERT INTO `LaunchCondition` (`Condition`, `Description`) " +
 // ---------------------------------------------------------------------------
 
 var execSeq = [
-    ["LaunchConditions",     "",  100],
-    ["CostInitialize",      "",  800],
-    ["FileCost",             "",  900],
-    ["CostFinalize",         "", 1000],
-    ["InstallValidate",      "", 1400],
-    ["InstallInitialize",    "", 1500],
-    ["ProcessComponents",    "", 1600],
-    ["UnpublishFeatures",    "", 1800],
-    ["RemoveRegistryValues", "", 2600],
-    ["RemoveFiles",          "", 3500],
-    ["InstallFiles",         "", 4000],
-    ["WriteRegistryValues",  "", 5000],
-    ["RegisterProduct",      "", 6100],
-    ["PublishFeatures",      "", 6300],
-    ["PublishProduct",       "", 6400],
-    ["InstallFinalize",      "", 6600]
+    ["LaunchConditions",        "",  100],
+    ["FindRelatedProducts",     "",  200],
+    ["CostInitialize",          "",  800],
+    ["FileCost",                "",  900],
+    ["CostFinalize",            "", 1000],
+    ["InstallValidate",         "", 1400],
+    ["SetReboot",               "", 1490],
+    ["InstallInitialize",       "", 1500],
+    ["RemoveExistingProducts",  "", 1550],
+    ["ProcessComponents",       "", 1600],
+    ["UnpublishFeatures",       "", 1800],
+    ["RemoveRegistryValues",    "", 2600],
+    ["RemoveFiles",             "", 3500],
+    ["InstallFiles",            "", 4000],
+    ["WriteRegistryValues",     "", 5000],
+    ["RegisterProduct",         "", 6100],
+    ["PublishFeatures",         "", 6300],
+    ["PublishProduct",          "", 6400],
+    ["InstallFinalize",         "", 6600],
+    ["ClearThumbCache",         "", 6601],
+    ["ScheduleReboot",          "", 6602]
 ];
 
 for (var i = 0; i < execSeq.length; i++) {
